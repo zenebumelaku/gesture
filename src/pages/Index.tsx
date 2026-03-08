@@ -1,12 +1,13 @@
 import { useState, useCallback } from "react";
 import { motion } from "framer-motion";
-import { Hand, Power, Trash2 } from "lucide-react";
+import { Hand, Power, Trash2, Globe } from "lucide-react";
 import CameraFeed from "@/components/CameraFeed";
 import GestureDisplay from "@/components/GestureDisplay";
 import TranscriptPanel from "@/components/TranscriptPanel";
 import StatusBar from "@/components/StatusBar";
 import GestureGuide from "@/components/GestureGuide";
 import { GestureResult } from "@/lib/gestureRecognizer";
+import { Language, languageLabels, translateGesture, uiStrings } from "@/lib/translations";
 
 const Index = () => {
   const [isActive, setIsActive] = useState(false);
@@ -15,22 +16,33 @@ const Index = () => {
   const [transcript, setTranscript] = useState<string[]>([]);
   const [fps, setFps] = useState(0);
   const [handDetected, setHandDetected] = useState(false);
+  const [language, setLanguage] = useState<Language>("am");
+
+  const t = uiStrings[language];
 
   const handleStableGesture = useCallback((gesture: string) => {
-    setStableGesture(gesture);
-    setTranscript(prev => [...prev, gesture]);
-  }, []);
+    const translated = translateGesture(gesture, language);
+    setStableGesture(translated);
+    setTranscript(prev => [...prev, translated]);
+  }, [language]);
 
   const handleSpeak = useCallback((text: string) => {
     if ("speechSynthesis" in window) {
       const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = language === "am" ? "am-ET" : "en-US";
       utterance.rate = 0.9;
       utterance.pitch = 1;
       speechSynthesis.speak(utterance);
     }
-  }, []);
+  }, [language]);
 
   const clearTranscript = useCallback(() => {
+    setTranscript([]);
+    setStableGesture("");
+  }, []);
+
+  const toggleLanguage = useCallback(() => {
+    setLanguage(prev => prev === "en" ? "am" : "en");
     setTranscript([]);
     setStableGesture("");
   }, []);
@@ -49,15 +61,22 @@ const Index = () => {
           </div>
           <div>
             <h1 className="text-xl font-display font-bold text-foreground">
-              Sign<span className="text-primary">Speak</span>
+              {t.title}<span className="text-primary">{t.titleAccent}</span>
             </h1>
             <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest">
-              Real-time Edge AI Translator
+              {t.subtitle}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            onClick={toggleLanguage}
+            className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-accent/10 text-accent hover:bg-accent/20 transition-colors font-mono text-xs font-medium"
+          >
+            <Globe size={14} />
+            {languageLabels[language]}
+          </button>
           <button
             onClick={clearTranscript}
             className="p-2.5 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 transition-colors"
@@ -73,17 +92,16 @@ const Index = () => {
             }`}
           >
             <Power size={14} />
-            {isActive ? "STOP" : "START"}
+            {isActive ? t.stop : t.start}
           </button>
         </div>
       </motion.header>
 
       {/* Status bar */}
-      <StatusBar fps={fps} handDetected={handDetected} isActive={isActive} gestureCount={transcript.length} />
+      <StatusBar fps={fps} handDetected={handDetected} isActive={isActive} gestureCount={transcript.length} language={language} />
 
       {/* Main grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4">
-        {/* Camera - takes 2 cols */}
         <div className="lg:col-span-2 aspect-video">
           {isActive ? (
             <CameraFeed
@@ -103,23 +121,21 @@ const Index = () => {
                 <Hand size={36} className="text-muted-foreground" />
               </div>
               <div className="text-center">
-                <p className="font-display font-semibold text-foreground">Camera Inactive</p>
-                <p className="text-xs text-muted-foreground mt-1">Press START to begin translating</p>
+                <p className="font-display font-semibold text-foreground">{t.cameraInactive}</p>
+                <p className="text-xs text-muted-foreground mt-1">{t.pressStart}</p>
               </div>
             </motion.div>
           )}
         </div>
 
-        {/* Right sidebar */}
         <div className="flex flex-col gap-4">
-          <GestureDisplay currentGesture={currentGesture} stableGesture={stableGesture} />
-          <TranscriptPanel transcript={transcript} onSpeak={handleSpeak} />
+          <GestureDisplay currentGesture={currentGesture} stableGesture={stableGesture} language={language} />
+          <TranscriptPanel transcript={transcript} onSpeak={handleSpeak} language={language} />
         </div>
       </div>
 
-      {/* Gesture guide */}
       <div className="mt-4">
-        <GestureGuide />
+        <GestureGuide language={language} />
       </div>
     </div>
   );
