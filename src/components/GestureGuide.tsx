@@ -1,19 +1,17 @@
-const gestures = [
-  { sign: "✋", label: "HELLO", desc: "Open hand, all fingers extended" },
-  { sign: "👍", label: "THUMBS UP", desc: "Only thumb extended" },
-  { sign: "✌️", label: "PEACE", desc: "Index + middle fingers" },
-  { sign: "👆", label: "YOU", desc: "Only index finger pointing" },
-  { sign: "🤟", label: "I LOVE YOU", desc: "Thumb + index + pinky" },
-  { sign: "👌", label: "OK", desc: "Thumb & index touching" },
-  { sign: "✊", label: "YES", desc: "Closed fist" },
-  { sign: "🤘", label: "ROCK ON", desc: "Index + pinky extended" },
-];
+import { Language, gestureGuideTranslations, uiStrings } from "@/lib/translations";
 
-const GestureGuide = () => {
+interface GestureGuideProps {
+  language: Language;
+}
+
+const GestureGuide = ({ language }: GestureGuideProps) => {
+  const gestures = gestureGuideTranslations[language];
+  const t = uiStrings[language];
+
   return (
     <div className="glass-panel p-6">
       <div className="text-xs font-mono text-muted-foreground uppercase tracking-widest mb-4">
-        Supported Signs
+        {t.supportedSigns}
       </div>
       <div className="grid grid-cols-2 gap-2">
         {gestures.map((g) => (
