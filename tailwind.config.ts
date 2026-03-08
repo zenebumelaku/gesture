@@ -14,8 +14,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ["Space Grotesk", "sans-serif"],
-        body: ["Space Grotesk", "sans-serif"],
+        display: ["Space Grotesk", "Noto Sans Ethiopic", "sans-serif"],
+        body: ["Space Grotesk", "Noto Sans Ethiopic", "sans-serif"],
         mono: ["JetBrains Mono", "monospace"],
       },
       colors: {
@@ -56,6 +56,7 @@ export default {
           green: "hsl(var(--neon-glow))",
           purple: "hsl(var(--neon-purple))",
           blue: "hsl(var(--neon-blue))",
+          amber: "hsl(var(--neon-amber))",
         },
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
@@ -84,11 +85,15 @@ export default {
         },
         "pulse-neon": {
           "0%, 100%": { opacity: "1" },
-          "50%": { opacity: "0.6" },
+          "50%": { opacity: "0.5" },
         },
         "scan": {
           "0%": { transform: "translateY(-100%)" },
           "100%": { transform: "translateY(100%)" },
+        },
+        "glow-pulse": {
+          "0%, 100%": { boxShadow: "0 0 15px hsl(var(--neon-glow) / 0.15)" },
+          "50%": { boxShadow: "0 0 30px hsl(var(--neon-glow) / 0.25)" },
         },
       },
       animation: {
@@ -96,6 +101,7 @@ export default {
         "accordion-up": "accordion-up 0.2s ease-out",
         "pulse-neon": "pulse-neon 2s ease-in-out infinite",
         "scan": "scan 3s linear infinite",
+        "glow-pulse": "glow-pulse 3s ease-in-out infinite",
       },
     },
   },
