@@ -9,7 +9,6 @@ interface CameraFeedProps {
   isActive: boolean;
 }
 
-// MediaPipe hand connections for drawing
 const HAND_CONNECTIONS = [
   [0,1],[1,2],[2,3],[3,4],
   [0,5],[5,6],[6,7],[7,8],
@@ -28,35 +27,56 @@ const CameraFeed = ({ onGesture, onStableGesture, onFps, onHandDetected, isActiv
   const lastGestureRef = useRef<string>("");
   const fpsCounterRef = useRef({ frames: 0, lastTime: performance.now() });
   const [cameraError, setCameraError] = useState<string>("");
+  const [isLoading, setIsLoading] = useState(true);
 
   const drawLandmarks = useCallback((ctx: CanvasRenderingContext2D, landmarks: Landmark[], width: number, height: number) => {
-    // Draw connections
-    ctx.strokeStyle = "hsl(160, 84%, 44%)";
-    ctx.lineWidth = 2;
+    // Draw connections with gradient effect
     for (const [start, end] of HAND_CONNECTIONS) {
+      const gradient = ctx.createLinearGradient(
+        landmarks[start].x * width, landmarks[start].y * height,
+        landmarks[end].x * width, landmarks[end].y * height
+      );
+      gradient.addColorStop(0, "hsla(160, 84%, 44%, 0.7)");
+      gradient.addColorStop(1, "hsla(200, 80%, 52%, 0.7)");
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(landmarks[start].x * width, landmarks[start].y * height);
       ctx.lineTo(landmarks[end].x * width, landmarks[end].y * height);
       ctx.stroke();
     }
 
-    // Draw landmarks
+    // Draw landmarks with glow
     for (let i = 0; i < landmarks.length; i++) {
       const x = landmarks[i].x * width;
       const y = landmarks[i].y * height;
       const isTip = [4, 8, 12, 16, 20].includes(i);
       
+      if (isTip) {
+        // Glow effect for fingertips
+        ctx.beginPath();
+        ctx.arc(x, y, 14, 0, 2 * Math.PI);
+        ctx.fillStyle = "hsla(270, 65%, 55%, 0.12)";
+        ctx.fill();
+        
+        ctx.beginPath();
+        ctx.arc(x, y, 8, 0, 2 * Math.PI);
+        ctx.fillStyle = "hsla(270, 65%, 55%, 0.25)";
+        ctx.fill();
+      }
+
       ctx.beginPath();
-      ctx.arc(x, y, isTip ? 6 : 4, 0, 2 * Math.PI);
-      ctx.fillStyle = isTip ? "hsl(270, 60%, 58%)" : "hsl(160, 84%, 44%)";
+      ctx.arc(x, y, isTip ? 5 : 3, 0, 2 * Math.PI);
+      ctx.fillStyle = isTip ? "hsl(270, 65%, 60%)" : "hsl(160, 84%, 50%)";
       ctx.fill();
       
+      // White center dot for tips
       if (isTip) {
         ctx.beginPath();
-        ctx.arc(x, y, 10, 0, 2 * Math.PI);
-        ctx.strokeStyle = "hsl(270, 60%, 58%)";
-        ctx.lineWidth = 1;
-        ctx.stroke();
+        ctx.arc(x, y, 2, 0, 2 * Math.PI);
+        ctx.fillStyle = "hsla(0, 0%, 100%, 0.8)";
+        ctx.fill();
       }
     }
   }, []);
@@ -68,6 +88,7 @@ const CameraFeed = ({ onGesture, onStableGesture, onFps, onHandDetected, isActiv
         streamRef.current = null;
       }
       cancelAnimationFrame(animFrameRef.current);
+      setIsLoading(true);
       return;
     }
 
@@ -85,7 +106,6 @@ const CameraFeed = ({ onGesture, onStableGesture, onFps, onHandDetected, isActiv
           await videoRef.current.play();
         }
 
-        // Dynamic import MediaPipe
         const { Hands } = await import("@mediapipe/hands");
 
         hands = new Hands({
@@ -95,7 +115,7 @@ const CameraFeed = ({ onGesture, onStableGesture, onFps, onHandDetected, isActiv
 
         hands.setOptions({
           maxNumHands: 1,
-          modelComplexity: 0, // fastest
+          modelComplexity: 0,
           minDetectionConfidence: 0.6,
           minTrackingConfidence: 0.5,
         });
@@ -116,15 +136,20 @@ const CameraFeed = ({ onGesture, onStableGesture, onFps, onHandDetected, isActiv
           ctx.drawImage(videoRef.current, -w, 0, w, h);
           ctx.restore();
 
+          // Subtle dark overlay for better landmark visibility
+          ctx.fillStyle = "hsla(225, 25%, 3%, 0.15)";
+          ctx.fillRect(0, 0, w, h);
+
           // Scanline overlay
-          ctx.fillStyle = "hsla(160, 84%, 44%, 0.02)";
-          for (let y = 0; y < h; y += 4) {
+          ctx.fillStyle = "hsla(160, 84%, 39%, 0.015)";
+          for (let y = 0; y < h; y += 3) {
             ctx.fillRect(0, y, w, 1);
           }
 
+          setIsLoading(false);
+
           if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
             const landmarks: Landmark[] = results.multiHandLandmarks[0];
-            // Mirror x coordinates for display
             const mirrored = landmarks.map((l: Landmark) => ({ ...l, x: 1 - l.x }));
             drawLandmarks(ctx, mirrored, w, h);
             onHandDetected(true);
@@ -152,7 +177,6 @@ const CameraFeed = ({ onGesture, onStableGesture, onFps, onHandDetected, isActiv
           }
         });
 
-        // Processing loop
         const processFrame = async () => {
           if (!running || !videoRef.current || videoRef.current.readyState < 2) {
             if (running) animFrameRef.current = requestAnimationFrame(processFrame);
@@ -165,6 +189,7 @@ const CameraFeed = ({ onGesture, onStableGesture, onFps, onHandDetected, isActiv
         processFrame();
       } catch (err: any) {
         setCameraError(err.message || "Camera access denied");
+        setIsLoading(false);
       }
     };
 
@@ -185,30 +210,46 @@ const CameraFeed = ({ onGesture, onStableGesture, onFps, onHandDetected, isActiv
     return (
       <div className="flex items-center justify-center h-full glass-panel">
         <div className="text-center p-8">
-          <div className="text-4xl mb-4">📷</div>
-          <p className="text-destructive font-mono text-sm">{cameraError}</p>
-          <p className="text-muted-foreground text-xs mt-2">Please allow camera access to use SignSpeak</p>
+          <div className="text-5xl mb-4">📷</div>
+          <p className="text-destructive font-mono text-sm font-medium">{cameraError}</p>
+          <p className="text-muted-foreground text-xs mt-3 max-w-xs">
+            Please allow camera access to use SignSpeak
+          </p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="relative w-full h-full overflow-hidden rounded-xl">
+    <div className="relative w-full h-full overflow-hidden rounded-2xl">
       <video ref={videoRef} className="hidden" playsInline muted />
       <canvas
         ref={canvasRef}
         width={640}
         height={480}
-        className="w-full h-full object-cover rounded-xl"
+        className="w-full h-full object-cover rounded-2xl"
       />
+
+      {/* Loading overlay */}
+      {isLoading && (
+        <div className="absolute inset-0 bg-card/80 backdrop-blur-sm flex items-center justify-center rounded-2xl">
+          <div className="text-center">
+            <div className="w-10 h-10 border-2 border-primary/30 border-t-primary rounded-full animate-spin mx-auto mb-3" />
+            <p className="text-xs font-mono text-muted-foreground">Initializing MediaPipe...</p>
+          </div>
+        </div>
+      )}
+
       {/* Corner brackets overlay */}
-      <div className="absolute inset-4 pointer-events-none">
-        <div className="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-primary/60" />
-        <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-primary/60" />
-        <div className="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-primary/60" />
-        <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-primary/60" />
+      <div className="absolute inset-5 pointer-events-none">
+        <div className="absolute top-0 left-0 w-10 h-10 border-t-2 border-l-2 border-primary/50 rounded-tl-lg" />
+        <div className="absolute top-0 right-0 w-10 h-10 border-t-2 border-r-2 border-primary/50 rounded-tr-lg" />
+        <div className="absolute bottom-0 left-0 w-10 h-10 border-b-2 border-l-2 border-primary/50 rounded-bl-lg" />
+        <div className="absolute bottom-0 right-0 w-10 h-10 border-b-2 border-r-2 border-primary/50 rounded-br-lg" />
       </div>
+
+      {/* Top gradient fade */}
+      <div className="absolute top-0 left-0 right-0 h-16 bg-gradient-to-b from-background/30 to-transparent pointer-events-none rounded-t-2xl" />
     </div>
   );
 };
